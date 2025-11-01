@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flying snake</title>
+    <!-- Using the Inter font for a clean, modern look --><link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- Base Setup --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden; /* Prevents scrollbars */
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            /* Animated gradient background - now with more "sky" and "sunset" tones */
+            background: linear-gradient(135deg, #89f7fe, #66a6ff, #b690ff);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* --- Game Canvas --- */
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            /* This makes the background visible through the canvas */
+            background-color: transparent; 
+        }
+
+        /* --- UI Overlay --- */
+        #ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column; /* Allow menus to stack */
+            justify-content: center;
+            align-items: center;
+            /* Hide by default, will be shown by JS */
+            display: none;
+            z-index: 10;
+        }
+
+        /* --- The Glassmorphism Menu Style --- */
+        .glass-menu {
+            background: rgba(255, 255, 255, 0.15); /* Frosted glass effect */
+            backdrop-filter: blur(12px) saturate(180%);
+            -webkit-backdrop-filter: blur(12px) saturate(180%);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            color: white;
+            padding: 2.5rem;
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+            /* Smooth pop-in animation */
+            animation: fadeIn 0.3s ease-out;
+            margin: 10px; /* Add margin for spacing */
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .glass-menu h1 {
+            font-size: 2.5rem;
+            font-weight: 900;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .glass-menu p {
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            opacity: 0.9;
+        }
+
+        .glass-menu .score-display {
+            margin-bottom: 1.5rem;
+        }
+
+        .glass-menu .score-display .score-value {
+            font-size: 3rem;
+            font-weight: 700;
+            display: block;
+        }
+
+        .glass-menu .score-display .score-label {
+            font-size: 1rem;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* --- UI Button Style --- */
+        .btn {
+            background: rgba(255, 255, 255, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 0.5rem; /* Add margin for spacing */
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        /* --- Name Input Style --- */
+        #player-name-input {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+            font-family: 'Inter', sans-serif;
+        }
+        #player-name-input::placeholder {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        #player-name-input:focus {
+            outline: none;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+        }
+
+        /* --- Leaderboard List Style --- */
+        #leaderboard-list {
+            list-style-type: none;
+            padding: 0;
+            margin-top: 1rem;
+            max-height: 40vh; /* Make list scrollable */
+            overflow-y: auto;
+            text-align: left;
+        }
+        #leaderboard-list li {
+            font-size: 1.1rem;
+            font-weight: 500;
+            padding: 0.75rem 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        #leaderboard-list li:last-child {
+            border-bottom: none;
+        }
+        #leaderboard-list li strong {
+            font-weight: 700;
+            color: #fff;
+            margin-right: 0.5rem;
+        }
+        
+        #leaderboard-loading {
+            font-size: 1.1rem;
+            margin-top: 1rem;
+            display: none; /* Hidden by default */
+        }
+
+
+        /* --- In-Game Score --- */
+        #in-game-score {
+            position: absolute;
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 4rem;
+            font-weight: 900;
+            color: white;
+            text-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+            z-index: 5;
+            display: none; /* Hidden by default */
+            opacity: 0.75;
+        }
+
+        /* Responsive adjustments for mobile */
+        @media (max-width: 480px) {
+            #in-game-score {
+                font-size: 3rem;
+                top: 1.5rem;
+            }
+            .glass-menu {
+                padding: 1.5rem;
+            }
+            .glass-menu h1 {
+                font-size: 2rem;
+            }
+            .glass-menu p {
+                font-size: 1rem;
+            }
+            .glass-menu .score-display .score-value {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- The game itself will be drawn on this canvas --><canvas id="game-canvas"></canvas>
+
+    <!-- In-Game Score Display --><div id="in-game-score">0</div>
+
+    <!-- UI Overlay for Menus --><div id="ui-overlay">
+        
+        <!-- Start Menu -->
+        <div id="start-menu" class="glass-menu">
+            <h1>Flying snake</h1>
+            <p>Tap to fly. Avoid the pipes.</p>
+            <!-- ADDED THIS BUTTON -->
+            <button id="start-game-button" class="btn">Start Game</button>
+            <button id="leaderboard-button" class="btn">Leaderboard</button>
+        </div>
+
+        <!-- New: Submit Score Menu -->
+        <div id="submit-score-menu" class="glass-menu" style="display: none;">
+            <h1>New High Score!</h1>
+            <p>Enter your name to save your score to the global leaderboard.</p>
+            <div class="score-display">
+                <span class="score-value" id="final-score-submit">0</span>
+                <span class="score-label">Your Score</span>
+            </div>
+            <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="15">
+            <button id="submit-name-button" class="btn">Submit</button>
+        </div>
+
+        <!-- New: Leaderboard Menu -->
+        <div id="leaderboard-menu" class="glass-menu" style="display: none;">
+            <h1>Leaderboard</h1>
+            <p id="leaderboard-loading">Loading scores...</p>
+            <ol id="leaderboard-list"></ol>
+            <button id="leaderboard-back-button" class="btn">Back</button>
+        </div>
+
+        <!-- Game Over Menu -->
+        <div id="game-over-menu" class="glass-menu" style="display: none;">
+            <h1>Game Over Hero HAHAHA</h1>
+            <div class="score-display">
+                <span class="score-value" id="final-score">0</span>
+                <span class="score-label">Score</span>
+            </div>
+            <div class="score-display">
+                <span class="score-value" id="high-score">0</span>
+                <span class="score-label">Your Best</span>
+            </div>
+            <button id="restart-button" class="btn">Try Again</button>
+        </div>
+
+    </div>
+
+    <!-- 
+      We've changed this to type="module" to support Firebase imports.
+    -->
+    <script type="module">
+        // --- Firebase Imports ---
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getFirestore, 
+            doc, 
+            getDoc, 
+            setDoc, 
+            updateDoc, 
+            collection, 
+            query, 
+            getDocs,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        // --- User's Firebase Config ---
+        // This is the config you provided
+        const firebaseConfig = {
+          apiKey: "AIzaSyAdMHvyQK-f-ibjXvBSjfigqjZvajbXr5Y",
+          authDomain: "flappyywappy.firebaseapp.com",
+          projectId: "flappyywappy",
+          storageBucket: "flappyywappy.firebasestorage.app",
+          messagingSenderId: "106297176505",
+          appId: "1:106297176505:web:cd7d1d5c9d079ccbce4668"
+        };
+        
+        // --- Initialize Firebase ---
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        setLogLevel('debug'); // For seeing Firestore logs in the console
+
+        // --- App ID (for multi-tenant database) ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        // --- FIX: Added 'data' segment to create a valid collection path ---
+        const highscoresCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'highscores');
+
+        // --- DOM Elements ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const uiOverlay = document.getElementById('ui-overlay');
+        const startMenu = document.getElementById('start-menu');
+        const gameOverMenu = document.getElementById('game-over-menu');
+        const restartButton = document.getElementById('restart-button');
+        const inGameScoreDisplay = document.getElementById('in-game-score');
+        const finalScoreDisplay = document.getElementById('final-score');
+        const highScoreDisplay = document.getElementById('high-score');
+        
+        // --- New DOM Elements for Leaderboard ---
+        const submitScoreMenu = document.getElementById('submit-score-menu');
+        const playerNameInput = document.getElementById('player-name-input');
+        const submitNameButton = document.getElementById('submit-name-button');
+        const finalScoreSubmitDisplay = document.getElementById('final-score-submit');
+        const leaderboardMenu = document.getElementById('leaderboard-menu');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const leaderboardLoading = document.getElementById('leaderboard-loading');
+        const leaderboardButton = document.getElementById('leaderboard-button');
+        const leaderboardBackButton = document.getElementById('leaderboard-back-button');
+        // --- ADDED START BUTTON ---
+        const startGameButton = document.getElementById('start-game-button');
+
+
+        // --- Audio ---
+        const bgMusic = new Audio('bg.mp3');
+        bgMusic.loop = true;
+        const outSound = new Audio('out.mp3');
+
+        // --- Bird Image ---
+        const birdImage = new Image();
+        let isImageLoaded = false;
+        
+        // --- Game State ---
+        let gameState = 'start'; // 'start', 'play', 'over'
+        let score = 0;
+        // let highScore = localStorage.getItem('glassFlappyHighScore') || 0; // We no longer use this
+        let playerID = null; // Will be loaded from localStorage
+        let playerName = null; // Will be loaded from localStorage
+        let frames = 0;
+        let bird = null;
+        let pipes = [];
+        let environmentLayers = [];
+        let particles = [];
+        let animationId = null;
+
+        // --- Game Constants (Tuned for mobile) ---
+        const BIRD_WIDTH = 60; // Increased bird width
+        const BIRD_HEIGHT = 50; // Increased bird height
+        const BIRD_LIFT = -9;
+        const BIRD_GRAVITY = 0.45;
+        const PIPE_MIN_WIDTH = 50; 
+        const PIPE_MAX_WIDTH = 110;
+        const PIPE_GAP = 220; 
+        const PIPE_SPEED = 2.5; 
+        const PIPE_SPAWN_INTERVAL = 110; 
+
+        // --- Utility Functions ---
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initEnvironment(); // Re-initialize environment on resize
+        }
+
+        // --- Bird Object ---
+        class Bird {
+            constructor() {
+                this.x = canvas.width / 4;
+                this.y = canvas.height / 2;
+                this.width = BIRD_WIDTH;
+                this.height = BIRD_HEIGHT;
+                this.velocity = 0;
+                this.rotation = 0;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x + this.width / 2, this.y + this.height / 2);
+                // Rotate based on velocity for a dynamic feel
+                this.rotation = Math.min(Math.max(-0.5, this.velocity / 15), 0.8);
+                ctx.rotate(this.rotation);
+                
+                if (isImageLoaded) {
+                    // Draw the user's image, centered
+                    ctx.drawImage(birdImage, -this.width / 2, -this.height / 2, this.width, this.height);
+                } else {
+                    // Fallback to the old rectangle if the image failed to load
+                    ctx.fillStyle = 'white';
+                    // --- OPTIMIZATION: Removed shadows ---
+                    // ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                    // ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.roundRect(-this.width / 2, -this.height / 2, this.width, this.height, 10);
+                    ctx.fill();
+                    
+                    // Simple "eye"
+                    ctx.fillStyle = '#333';
+                    ctx.beginPath();
+                    ctx.arc(this.width / 4, -this.height / 6, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            }
+
+            update() {
+                this.velocity += BIRD_GRAVITY;
+                this.y += this.velocity;
+
+                // Prevent going off-screen (top)
+                if (this.y < 0) {
+                    this.y = 0;
+                    this.velocity = 0;
+                }
+            }
+
+            flap() {
+                this.velocity = BIRD_LIFT;
+                // Create flap particles for a nice effect
+                // --- OPTIMIZATION: Reduced particle count from 3 to 2 ---
+                for (let i = 0; i < 2; i++) {
+                    particles.push(new Particle(this.x, this.y + this.height / 2));
+                }
+            }
+        }
+
+        // --- Pipe Object ---
+        class Pipe {
+            constructor() {
+                this.x = canvas.width;
+                this.width = PIPE_MIN_WIDTH + Math.random() * (PIPE_MAX_WIDTH - PIPE_MIN_WIDTH); // Non-uniform width
+                
+                const gapVariance = 50; 
+                this.gap = PIPE_GAP + (Math.random() * gapVariance) - (gapVariance / 2); 
+                
+                const minTopHeight = 80;
+                const maxTopHeight = canvas.height - this.gap - 80;
+                this.topHeight = Math.floor(Math.random() * (maxTopHeight - minTopHeight + 1) + minTopHeight);
+                this.bottomY = this.topHeight + this.gap;
+                this.bottomHeight = canvas.height - this.bottomY;
+                this.passed = false;
+            }
+
+            draw() {
+                // --- 3D Pillar Effect ---
+                // 1. Create a gradient that simulates a rounded 3D cylinder
+                const pipeGradient = ctx.createLinearGradient(this.x - 10, 0, this.x + this.width + 10, 0);
+                pipeGradient.addColorStop(0, 'rgba(255, 255, 255, 0.4)');  // Left highlight
+                pipeGradient.addColorStop(0.3, 'rgba(255, 255, 255, 0.8)'); // Main color
+                pipeGradient.addColorStop(0.7, 'rgba(255, 255, 255, 0.8)'); // Main color
+                pipeGradient.addColorStop(1, 'rgba(255, 255, 255, 0.3)');  // Right shadow/edge
+                
+                ctx.fillStyle = pipeGradient;
+                // --- OPTIMIZATION: Removed shadows ---
+                // ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+                // ctx.shadowBlur = 8;
+
+                // 2. Draw the main pipe bodies
+                ctx.beginPath();
+                ctx.roundRect(this.x, 0, this.width, this.topHeight, 10);
+                ctx.fill();
+                
+                ctx.beginPath();
+                ctx.roundRect(this.x, this.bottomY, this.width, this.bottomHeight, 10);
+                ctx.fill();
+
+                // 3. Draw "Caps" to give the pipes thickness
+                const capHeight = 15;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'; // Slightly darker cap
+                
+                // Top pipe cap (at the bottom)
+                ctx.beginPath();
+                // Sightly wider than the pipe for a "lip"
+                ctx.roundRect(this.x - 2, this.topHeight - capHeight, this.width + 4, capHeight, 6);
+                ctx.fill();
+                
+                // Bottom pipe cap (at the top)
+                ctx.beginPath();
+                ctx.roundRect(this.x - 2, this.bottomY, this.width + 4, capHeight, 6);
+                ctx.fill();
+            }
+
+            update() {
+                this.x -= PIPE_SPEED;
+            }
+
+            isOffscreen() {
+                return this.x + this.width < 0;
+            }
+
+            collidesWith(bird) {
+                // Standard AABB (Axis-Aligned Bounding Box) collision
+                if (
+                    bird.x + bird.width > this.x &&
+                    bird.x < this.x + this.width &&
+                    (bird.y < this.topHeight || bird.y + bird.height > this.bottomY)
+                ) {
+                    return true;
+                }
+                return false;
+            }
+        }
+
+        // --- Particle Object (for Flap Animation) ---
+        class Particle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 5 + 3;
+                this.velocity = {
+                    x: Math.random() * 2 - 1, 
+                    y: Math.random() * 1 + 0.5  
+                };
+                this.opacity = 1;
+                this.life = 50; 
+            }
+
+            update() {
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+                this.life--;
+                if (this.life < 0) this.opacity = 0;
+                else this.opacity = this.life / 50; 
+            }
+
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity * 0.5})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        // --- Environment Object ---
+        class EnvironmentLayer {
+            constructor(color, speed, height, y, variance = 0, segmentWidth = 200) {
+                this.color = color;
+                this.speed = speed;
+                this.height = height;
+                this.y = y;
+                this.variance = variance;
+                this.segments = [];
+                this.segmentWidth = segmentWidth; // Can now be varied
+                this.init();
+            }
+
+            init() {
+                const segmentCount = Math.ceil(canvas.width / this.segmentWidth) + 2;
+                for (let i = 0; i < segmentCount; i++) {
+                    this.addSegment(i * this.segmentWidth);
+                }
+            }
+
+            addSegment(x) {
+                const h = this.height + Math.random() * this.variance - this.variance / 2;
+                this.segments.push({ x: x, width: this.segmentWidth, height: h });
+            }
+
+            update() {
+                for (let i = this.segments.length - 1; i >= 0; i--) {
+                    this.segments[i].x -= this.speed;
+                    if (this.segments[i].x + this.segments[i].width < 0) {
+                        const lastSegmentX = this.segments[this.segments.length - 1].x;
+                        this.segments.splice(i, 1);
+                        this.addSegment(lastSegmentX + this.segmentWidth);
+                    }
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                // Draw a smooth curve for the hills
+                ctx.moveTo(this.segments[0].x, this.y);
+                for (let i = 0; i < this.segments.length; i++) {
+                    const seg = this.segments[i];
+                    const nextSeg = this.segments[i + 1];
+
+                    if (nextSeg) {
+                        const xc = (seg.x + seg.width + nextSeg.x) / 2;
+                        const yc = (this.y - seg.height + this.y - nextSeg.height) / 2;
+                        ctx.quadraticCurveTo(seg.x + seg.width, this.y - seg.height, xc, yc);
+                    } else {
+                         ctx.quadraticCurveTo(seg.x + seg.width, this.y - seg.height, seg.x + seg.width, this.y);
+                    }
+                }
+                ctx.lineTo(canvas.width, canvas.height);
+                ctx.lineTo(this.segments[0].x, canvas.height);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+
+        function initEnvironment() {
+            environmentLayers = [];
+            // --- OPTIMIZATION: Reduced from 4 layers to 2 ---
+            // More layers for deeper parallax and "real" colors
+            // Using greens and blues instead of monochrome
+            environmentLayers.push(new EnvironmentLayer('rgba(100, 120, 180, 0.4)', PIPE_SPEED * 0.1, 70, canvas.height - 120, 50, 300)); // Distant purple mountains
+            // environmentLayers.push(new EnvironmentLayer('rgba(80, 150, 130, 0.5)', PIPE_SPEED * 0.2, 80, canvas.height - 100, 40, 250)); // Far green/blue hills
+            // environmentLayers.push(new EnvironmentLayer('rgba(90, 180, 120, 0.6)', PIPE_SPEED * 0.5, 100, canvas.height - 50, 50, 200)); // Near green hills
+            environmentLayers.push(new EnvironmentLayer('rgba(120, 200, 100, 0.7)', PIPE_SPEED * 0.8, 80, canvas.height - 20, 30, 180)); // Closest green foreground
+        }
+
+        // --- Game Logic ---
+        function init() {
+            resizeCanvas();
+            // Load playerID and name from browser storage
+            playerID = localStorage.getItem('glassFlappyPlayerID');
+            playerName = localStorage.getItem('glassFlappyPlayerName');
+            
+            // Set up image loading
+            birdImage.src = 'https://res.cloudinary.com/dfmhr0tu8/image/upload/v1756477756/nagu-removebg-preview_iq7uil.png';
+            birdImage.onload = () => {
+                isImageLoaded = true;
+                // NOW we can show the start menu and start the game loop
+                showStartMenu();
+            };
+            birdImage.onerror = () => {
+                // If image fails to load, start the game with the fallback
+                console.error("Bird image failed to load. Using fallback.");
+                isImageLoaded = false; 
+                showStartMenu(); // Start anyway
+            }
+        }
+
+        function showStartMenu() {
+            gameState = 'start';
+            uiOverlay.style.display = 'flex';
+            startMenu.style.display = 'block';
+            gameOverMenu.style.display = 'none';
+            submitScoreMenu.style.display = 'none'; // Hide submit menu
+            leaderboardMenu.style.display = 'none'; // Hide leaderboard
+            inGameScoreDisplay.style.display = 'none';
+            
+            // Stop all sounds when returning to menu
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+            outSound.pause();
+            outSound.currentTime = 0;
+
+            bird = new Bird();
+            bird.velocity = 0; 
+            pipes = []; // Clear pipes when going to start menu
+            particles = []; // Clear particles
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        function startGame() {
+            gameState = 'play';
+            score = 0;
+            frames = 0;
+            pipes = [];
+            particles = [];
+            // bird = new Bird(); // We reuse the bird from the start screen
+            
+            uiOverlay.style.display = 'none';
+            startMenu.style.display = 'none';
+            gameOverMenu.style.display = 'none';
+            submitScoreMenu.style.display = 'none';
+            leaderboardMenu.style.display = 'none';
+            inGameScoreDisplay.style.display = 'block';
+            inGameScoreDisplay.textContent = score;
+
+            // Stop 'out' sound and play background music
+            outSound.pause();
+            outSound.currentTime = 0;
+            // Play music directly - this is now called from a button click
+            bgMusic.play().catch(e => console.warn("Audio play blocked by browser.", e));
+
+            if (animationId) cancelAnimationFrame(animationId);
+            gameLoop();
+        }
+
+        // --- NEW GAME OVER LOGIC ---
+        function gameOver() {
+            gameState = 'over';
+            
+            cancelAnimationFrame(animationId);
+            animationId = null;
+
+            // Stop background music and play 'out' sound
+            bgMusic.pause();
+            bgMusic.currentTime = 0;
+            outSound.play().catch(e => console.warn("Audio play blocked by browser.", e));
+
+            // Show current score on both potential menus
+            finalScoreDisplay.textContent = score;
+            finalScoreSubmitDisplay.textContent = score;
+
+            // This is the core new logic
+            handleScoreSubmission();
+        }
+        
+        async function handleScoreSubmission() {
+            playerID = localStorage.getItem('glassFlappyPlayerID');
+            
+            if (!playerID) {
+                // --- NEW PLAYER ---
+                // Show the "Submit Name" menu
+                uiOverlay.style.display = 'flex';
+                submitScoreMenu.style.display = 'block';
+                gameOverMenu.style.display = 'none';
+            } else {
+                // --- RETURNING PLAYER ---
+                // Automatically submit score and show game over menu
+                const currentHighScore = await submitHighScore(playerID, score);
+                highScoreDisplay.textContent = currentHighScore;
+                uiOverlay.style.display = 'flex';
+                submitScoreMenu.style.display = 'none';
+                gameOverMenu.style.display = 'block';
+            }
+        }
+        
+        // --- New Firebase Functions ---
+
+        // Called when a new player submits their name
+        async function handleNameSubmit() {
+            const name = playerNameInput.value.trim();
+            if (!name) {
+                // We will replace this with a custom modal later
+                console.warn("Player name is empty."); 
+                playerNameInput.focus();
+                return;
+            }
+            
+            // Disable button to prevent double submit
+            submitNameButton.disabled = true;
+            submitNameButton.textContent = "Saving...";
+
+            try {
+                const newID = crypto.randomUUID();
+                const newName = name.substring(0, 15); // Limit name length
+
+                // Save to browser
+                localStorage.setItem('glassFlappyPlayerID', newID);
+                localStorage.setItem('glassFlappyPlayerName', newName);
+                playerID = newID;
+                playerName = newName;
+                
+                // Create first entry in database
+                await createPlayerDatabase(newID, newName, score);
+                
+                // Update UI
+                highScoreDisplay.textContent = score;
+                
+                // Switch menus
+                submitScoreMenu.style.display = 'none';
+                gameOverMenu.style.display = 'block';
+
+            } catch (error) {
+                console.error("Error creating player:", error);
+                // In a real app, show a user-friendly error
+            } finally {
+                // Re-enable button
+                submitNameButton.disabled = false;
+                submitNameButton.textContent = "Submit";
+            }
+        }
+
+        // Creates the *first* document for a new player
+        async function createPlayerDatabase(id, name, score) {
+            try {
+                // --- FIX: Added 'data' segment to create a valid doc path ---
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'highscores', id);
+                await setDoc(docRef, { 
+                    name: name, 
+                    score: score, 
+                    timestamp: new Date() 
+                });
+                console.log("New player created with ID:", id);
+            } catch (error) {
+                console.error("Error writing new score to Firestore:", error);
+            }
+        }
+
+        // Reads, compares, and updates score for a returning player
+        async function submitHighScore(id, newScore) {
+            // --- FIX: Added 'data' segment to create a valid doc path ---
+            const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'highscores', id);
+            let currentHighScore = 0;
+            
+            try {
+                const docSnap = await getDoc(docRef);
+                
+                if (docSnap.exists()) {
+                    // Player exists, check score
+                    currentHighScore = docSnap.data().score;
+                    if (newScore > currentHighScore) {
+                        // New high score! Update it.
+                        await updateDoc(docRef, { 
+                            score: newScore,
+                            timestamp: new Date() 
+                        });
+                        currentHighScore = newScore;
+                        console.log("Updated high score to:", newScore);
+                    }
+                } else {
+                    // Player doesn't exist in DB (edge case, e.g., cleared DB)
+                    // Re-create them
+                    playerName = localStorage.getItem('glassFlappyPlayerName') || 'Player';
+                    await createPlayerDatabase(id, playerName, newScore);
+                    currentHighScore = newScore;
+                    console.log("Player not found, re-created with score:", newScore);
+                }
+            } catch (error) {
+                console.error("Error submitting high score:", error);
+            }
+            return currentHighScore; // Return the highest score to display
+        }
+        
+        // --- Leaderboard Functions ---
+
+        function showLeaderboard() {
+            startMenu.style.display = 'none';
+            leaderboardMenu.style.display = 'block';
+            leaderboardList.innerHTML = ''; // Clear old list
+            leaderboardLoading.style.display = 'block';
+            fetchLeaderboard();
+        }
+        
+        async function fetchLeaderboard() {
+            try {
+                // As discussed, we fetch all and sort in the client
+                // In a real app with millions of users, we'd use a more complex backend query
+                const querySnapshot = await getDocs(highscoresCollectionRef);
+                
+                let scores = [];
+                querySnapshot.forEach((doc) => {
+                    scores.push(doc.data());
+                });
+                
+                // Sort by score, descending
+                scores.sort((a, b) => b.score - a.score);
+                
+                // Get top 10
+                const top10 = scores.slice(0, 10);
+                
+                leaderboardList.innerHTML = ''; // Clear list
+                
+                if (top10.length === 0) {
+                     leaderboardList.innerHTML = '<li>No scores yet. Be the first!</li>';
+                } else {
+                    top10.forEach((entry, index) => {
+                        const li = document.createElement('li');
+                        li.innerHTML = `<strong>${index + 1}.</strong> ${entry.name} - <strong>${entry.score}</strong>`;
+                        leaderboardList.appendChild(li);
+                    });
+                }
+
+            } catch (error) {
+                console.error("Error fetching leaderboard:", error);
+                leaderboardList.innerHTML = '<li>Error loading scores.</li>';
+            } finally {
+                leaderboardLoading.style.display = 'none';
+            }
+        }
+
+        // --- Original Game Loop and Update Functions ---
+        function update() {
+            bird.update();
+
+            // Ground collision
+            if (bird.y + bird.height > canvas.height) { // Use height
+                bird.y = canvas.height - bird.height; // Use height
+                bird.velocity = 0;
+                if (gameState === 'play') gameOver(); // Only trigger once
+                return;
+            }
+
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].opacity <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Pipe logic
+            if (frames % PIPE_SPAWN_INTERVAL === 0) {
+                pipes.push(new Pipe()); 
+            }
+
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                let pipe = pipes[i];
+                pipe.update();
+
+                // Collision check
+                if (pipe.collidesWith(bird)) {
+                    if (gameState === 'play') gameOver(); // Only trigger once
+                    return;
+                }
+
+                // Score check
+                if (!pipe.passed && pipe.x + pipe.width < bird.x) { // Use bird.x
+                    pipe.passed = true;
+                    score++;
+                    inGameScoreDisplay.textContent = score;
+                }
+
+                // Remove offscreen pipes
+                if (pipe.isOffscreen()) {
+                    pipes.splice(i, 1);
+                }
+            }
+
+            // Update environment layers
+            for (const layer of environmentLayers) {
+                layer.update();
+            }
+
+            frames++;
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (const layer of environmentLayers) {
+                layer.draw();
+            }
+
+            for (const pipe of pipes) {
+                pipe.draw();
+            }
+
+            for (const particle of particles) {
+                particle.draw();
+            }
+            
+            bird.draw();
+        }
+
+        function gameLoop() {
+            if (gameState === 'play') {
+                update();
+            } else if (gameState === 'start') {
+                // Smooth hover animation
+                bird.y = (canvas.height / 2) + Math.sin(frames * 0.05) * 8;
+                bird.rotation = 0;
+                frames++;
+            }
+
+            draw();
+            
+            if (gameState !== 'over') {
+                // --- FIX: Call the correct function 'gameLoop' ---
+                animationId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function handleInput() {
+            // Tapping the canvas only works when in play
+            if (gameState === 'play') {
+                bird.flap();
+            }
+            // STARTING the game is now handled by the start button
+        }
+        
+        // --- Event Listeners ---
+        window.addEventListener('resize', resizeCanvas);
+        restartButton.addEventListener('click', showStartMenu);
+        
+        // --- New Event Listeners ---
+        submitNameButton.addEventListener('click', handleNameSubmit);
+        leaderboardButton.addEventListener('click', showLeaderboard);
+        leaderboardBackButton.addEventListener('click', () => {
+            leaderboardMenu.style.display = 'none';
+            startMenu.style.display = 'block';
+        });
+        // --- ADDED: Event listener for the new start button ---
+        startGameButton.addEventListener('click', () => {
+            if (gameState === 'start') {
+                startGame();
+                bird.flap();
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                // Keep spacebar functionality
+                if (gameState === 'play') {
+                    bird.flap();
+                } else if (gameState === 'start') {
+                    startGame();
+                    bird.flap();
+                }
+            }
+        });
+        canvas.addEventListener('mousedown', handleInput);
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); 
+            handleInput();
+        });
+
+        // --- Start the app ---
+        init(); // This will now handle the image loading
+    </script>
+</body>
+</html>
+
+
